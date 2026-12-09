@@ -1,6 +1,6 @@
 # Comix Mobile Feed
 
-Userscript for comix.to on phones (home page and /browse):
+Userscript for comix.st (also comix.to, comix.li, comix.ws) on phones (home page and /browse):
 
 - Fixed top bar with tabs. Tap the active tab again to go back to its start: on Hot/New that reopens the list at page 1 (if you're past it), elsewhere it scrolls to the top.
 - **⚙ settings** (right end of the bar):
@@ -23,14 +23,14 @@ Userscript for comix.to on phones (home page and /browse):
 - **Long-press a card** (right-click on desktop) to see three windows: the description, then its genres and tags, then the full title. They are read from the title's page the first time you long-press it (the same request as opening it). They close when you tap or scroll outside them; scrolling inside one keeps them open.
 - **Tag groups** (⚙ → Tag groups): make as many groups as you like, each with a name and a color (for example Warn, Favorites, Maybe). Add a tag by typing it (suggestions come from tags you've seen) and choosing its group; a tag sits in one group only. ▲/▼ set the order, which is also priority. In the long-press window, tags in a group are filled with its color and moved first, there's one line per matching group, and the tags window takes the top group's color. On a title page, every genre and tag chip has a **+** at its right end that opens a picker of your groups (tap a group to put the tag there, or its current group to take it off); chips already in a group are filled with its color, and tapping the name itself still opens Browse. Your old Highlight and Warn lists carry over as the first two groups. None of this makes extra requests to the site.
 
-Runs on `https://comix.to/` and `https://comix.to/browse`. On title pages it only adds the + tag-group controls (and opens the Follow menu when sent there by a +); reader pages are left alone.
+Runs on `https://comix.st/` and `https://comix.st/browse` (and the comix.to, comix.li and comix.ws mirrors). On title pages it only adds the + tag-group controls (and opens the Follow menu when sent there by a +); reader pages are left alone.
 
 ## Install on Firefox for Android
 
 1. Install **Violentmonkey** (or Tampermonkey) from Firefox's Add-ons menu.
 2. Open this link in Firefox and tap **Install**:
    https://raw.githubusercontent.com/polo2005x/comix-android-ui/main/comix-mobile.user.js
-3. Open https://comix.to/.
+3. Open https://comix.st/.
 
 ## Updating
 
@@ -40,5 +40,5 @@ The script's `@updateURL` points at this repo. Violentmonkey checks for updates 
 
 - Popular, Follows and the signed-in rails show what the site provides for them; those lists aren't paged.
 - Hot/New and Browse pages come from the site's own app, because its API requires a signature that only its own code adds.
-- Settings and presets are saved in the browser's storage for comix.to, so clearing that site's data resets them.
-- If comix.to renames its CSS classes (`.grid-updates`, `.pager__btn`, `.npager`, `.list-grid`, `a.card`, `section.section`), update the lookups near the top of the script.
+- Settings and presets are saved in the browser's storage per site address (each address keeps its own settings), so clearing that site's data resets them.
+- If comix renames its CSS classes (`.grid-updates`, `.pager__btn`, `.npager`, `.list-grid`, `a.card`, `section.section`), update the lookups near the top of the script.

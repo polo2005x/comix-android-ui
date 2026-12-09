@@ -1,9 +1,12 @@
 // ==UserScript==
 // @name         Comix Mobile Feed
 // @namespace    comix-android-ui
-// @version      0.12.0
+// @version      0.12.1
 // @description  Sticky tab bar with configurable, reorderable home sections, 3-column grid, endless Latest Updates and Browse, page jump, browse presets.
+// @match        https://comix.st/*
 // @match        https://comix.to/*
+// @match        https://comix.li/*
+// @match        https://comix.ws/*
 // @run-at       document-start
 // @grant        none
 // @inject-into  page
@@ -48,7 +51,7 @@
 
   // The site is a single-page app: clicking the logo on a title page switches to the home page
   // without loading it, so the script never got to start there. Watch the address on every
-  // comix.to page, and reload once when the site switches into home or Browse that way.
+  // comix page, and reload once when the site switches into home or Browse that way.
   {
     let lastPath = location.pathname;
     const check = () => {
@@ -65,7 +68,7 @@
     setInterval(check, 500);
   }
 
-  // Opened from a feed card's + whose site card is gone (comix.to/title/…#cx-library): open
+  // Opened from a feed card's + whose site card is gone (…/title/…#cx-library): open
   // the title page's own Follow menu (Reading, Completed, …) as soon as it's there.
   if (location.pathname.startsWith('/title/') && location.hash === '#cx-library') {
     history.replaceState(history.state, '', location.pathname + location.search);
@@ -125,7 +128,7 @@
 
   // Title pages: a + inside each genre/tag chip opens a small picker of your groups, and chips
   // already in a group are filled with its color. Drawn with CSS and caught by where you tap,
-  // so the site's own elements only get an attribute. Runs on every comix.to page, since the
+  // so the site's own elements only get an attribute. Runs on every comix page, since the
   // site switches between titles without reloading; it only does anything on /title/ pages.
   // Once per page, like the rest.
   if (!document.documentElement.hasAttribute('data-cx-tagui')) {
