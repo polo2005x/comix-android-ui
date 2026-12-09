@@ -1,14 +1,17 @@
 // ==UserScript==
 // @name         Comix Mobile Feed
 // @namespace    comix-android-ui
-// @version      0.12.1
+// @version      0.13.0
 // @description  Sticky tab bar with configurable, reorderable home sections, 3-column grid, endless Latest Updates and Browse, page jump, browse presets.
 // @match        https://comix.st/*
 // @match        https://comix.to/*
 // @match        https://comix.li/*
 // @match        https://comix.ws/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_listValues
+// @grant        GM_addValueChangeListener
 // @inject-into  page
 // @noframes
 // @homepageURL  https://github.com/polo2005x/comix-android-ui
@@ -18,6 +21,59 @@
 
 (() => {
   'use strict';
+
+  // ---------- settings sync across the site's addresses ----------
+  // localStorage is kept per address (comix.st, comix.to, …), but Violentmonkey's own storage is
+  // shared by every page this script runs on. Mirror the cx- keys there: merge on start, copy on
+  // every save, and take changes saved in other tabs (any address) as they happen.
+  const SYNC = typeof GM_getValue === 'function' && typeof GM_setValue === 'function' && typeof GM_listValues === 'function';
+  const SYNC_KEYS = ['cx-mobile-tab', 'cx-mobile-tabs', 'cx-mobile-header', 'cx-browse-presets', 'cx-read-progress',
+    'cx-mobile-progress', 'cx-mobile-overlay', 'cx-mobile-plus', 'cx-tag-highlights', 'cx-known-tags'];
+  const syncable = (k) => SYNC && SYNC_KEYS.includes(k);
+  const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch (_) { return d; } };
+  // Lists that grow on each address get combined rather than replaced.
+  const combine = (k, a, b) => {
+    if (a == null) return b;
+    if (b == null || a === b) return a;
+    if (k === 'cx-read-progress') { // newest entry per title wins
+      const x = parse(a, {}), y = parse(b, {});
+      for (const [p, e] of Object.entries(y)) if (!x[p] || (e?.at || 0) > (x[p]?.at || 0)) x[p] = e;
+      return JSON.stringify(x);
+    }
+    if (k === 'cx-known-tags') {
+      return JSON.stringify([...new Set([...parse(a, []), ...parse(b, [])])].sort((p, q) => p.localeCompare(q)).slice(0, 3000));
+    }
+    return a;
+  };
+  const lsSet = (k, v) => {
+    if (syncable(k)) {
+      try { v = combine(k, v, GM_getValue(k, null)); GM_setValue(k, v); } catch (_) {}
+    }
+    localStorage.setItem(k, v);
+  };
+  if (SYNC) {
+    try {
+      const shared = new Set(GM_listValues());
+      for (const k of SYNC_KEYS) {
+        const local = localStorage.getItem(k);
+        const remote = shared.has(k) ? GM_getValue(k, null) : null;
+        // what's already shared wins; this address only fills in what's missing
+        const v = remote == null ? local : combine(k, remote, local);
+        if (v == null) continue;
+        if (v !== remote) GM_setValue(k, v);
+        if (v !== local) localStorage.setItem(k, v);
+      }
+      if (typeof GM_addValueChangeListener === 'function') {
+        for (const k of SYNC_KEYS) {
+          GM_addValueChangeListener(k, (name, _old, nv, remote) => {
+            if (!remote || nv == null || nv === localStorage.getItem(name)) return;
+            localStorage.setItem(name, nv);
+            window.dispatchEvent(new StorageEvent('storage', { key: name, newValue: nv }));
+          });
+        }
+      }
+    } catch (_) {}
+  }
 
   const VIEW_KEY = 'cx-mobile-tab';
   const TABS_KEY = 'cx-mobile-tabs'; // shown tab keys, in bar order
@@ -107,7 +163,7 @@
       { id: 'hl', name: 'Highlight', color: safeColor(raw.hlColor, 1), tags: Array.isArray(raw.hl) ? raw.hl.map(String) : [] },
     ];
   }
-  const writeTagGroups = (groups) => { try { localStorage.setItem(TAGS_KEY, JSON.stringify({ groups })); } catch (_) {} };
+  const writeTagGroups = (groups) => { try { lsSet(TAGS_KEY, JSON.stringify({ groups })); } catch (_) {} };
   const groupOf = (groups, name) => { const n = tagNorm(name); return groups.find((g) => g.tags.some((t) => tagNorm(t) === n)) || null; };
   // Put a tag in a group (taking it out of any other); the group it's already in takes it off.
   function toggleTagGroup(groups, name, id) {
@@ -122,7 +178,7 @@
       const known = JSON.parse(localStorage.getItem(KNOWN_TAGS_KEY) || '[]');
       const seen = new Set(known.map(tagNorm));
       const fresh = names.filter((t) => t && !seen.has(tagNorm(t)) && seen.add(tagNorm(t)));
-      if (fresh.length) localStorage.setItem(KNOWN_TAGS_KEY, JSON.stringify([...known, ...fresh].sort((x, y) => x.localeCompare(y)).slice(0, 3000)));
+      if (fresh.length) lsSet(KNOWN_TAGS_KEY, JSON.stringify([...known, ...fresh].sort((x, y) => x.localeCompare(y)).slice(0, 3000)));
     } catch (_) {}
   }
 
@@ -223,7 +279,7 @@
   document.documentElement.setAttribute('data-cx-loaded', '');
 
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch (_) { return fallback; } };
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const save = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (_) {} };
 
   let enabled = [...new Set(load(TABS_KEY, DEFAULT_TABS))].filter((k) => ALL_KEYS.includes(k));
   if (!enabled.length) enabled = DEFAULT_TABS.slice();
@@ -521,12 +577,14 @@
   // window.scrollTo({ top: <its section>, behavior: 'smooth' }), yanking you back up the list.
   // Ignore the site's own scroll calls for a moment around each page we load; our own
   // scrolling uses the untouched originals, and finger/wheel scrolling never goes through these.
-  const nativeScrollTo = window.scrollTo.bind(window);
+  // The real page window (with GM grants, `window` here may be a wrapper around it).
+  const W = typeof unsafeWindow === 'object' && unsafeWindow ? unsafeWindow : window;
+  const nativeScrollTo = W.scrollTo.bind(W);
   let muteSiteScrollUntil = 0;
   const muteSiteScroll = (ms) => { muteSiteScrollUntil = Math.max(muteSiteScrollUntil, Date.now() + ms); };
   for (const name of ['scrollTo', 'scroll']) {
-    const orig = window[name].bind(window);
-    window[name] = function (...args) {
+    const orig = W[name].bind(W);
+    W[name] = function (...args) {
       if (Date.now() < muteSiteScrollUntil) return;
       return orig(...args);
     };
