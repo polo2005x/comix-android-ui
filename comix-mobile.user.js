@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Comix Mobile Feed
 // @namespace    comix-android-ui
-// @version      0.13.0
+// @version      0.13.1
 // @description  Sticky tab bar with configurable, reorderable home sections, 3-column grid, endless Latest Updates and Browse, page jump, browse presets.
 // @match        https://comix.st/*
 // @match        https://comix.to/*
@@ -11,6 +11,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_listValues
+// @grant        GM_deleteValue
 // @grant        GM_addValueChangeListener
 // @inject-into  page
 // @noframes
@@ -66,14 +67,23 @@
       if (typeof GM_addValueChangeListener === 'function') {
         for (const k of SYNC_KEYS) {
           GM_addValueChangeListener(k, (name, _old, nv, remote) => {
-            if (!remote || nv == null || nv === localStorage.getItem(name)) return;
-            localStorage.setItem(name, nv);
-            window.dispatchEvent(new StorageEvent('storage', { key: name, newValue: nv }));
+            if (!remote || nv === localStorage.getItem(name)) return;
+            if (nv == null) localStorage.removeItem(name); // reset from another tab
+            else localStorage.setItem(name, nv);
+            window.dispatchEvent(new StorageEvent('storage', { key: name, newValue: nv ?? null }));
           });
         }
       }
     } catch (_) {}
   }
+  // Settings → Reset script: erase every cx- key here and in the shared store, then reload.
+  const resetScript = () => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('cx-')) localStorage.removeItem(k);
+    if (SYNC && typeof GM_deleteValue === 'function') {
+      for (const k of GM_listValues()) try { GM_deleteValue(k); } catch (_) {}
+    }
+    location.reload();
+  };
 
   const VIEW_KEY = 'cx-mobile-tab';
   const TABS_KEY = 'cx-mobile-tabs'; // shown tab keys, in bar order
@@ -536,6 +546,8 @@
   .cx-taghead input[type=color] { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, .25); border-radius: 8px; background: none; }
   .cx-groupname { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .14); background: #111116; color: #fff; font: 600 13px system-ui, sans-serif; }
   .cx-newgroup { text-align: center !important; margin-top: 12px !important; }
+  .cx-reset { margin-top: 10px !important; color: #ff8a8f !important; border-color: rgba(229, 72, 77, .45) !important; }
+  .cx-reset.cx-armed { background: #e5484d !important; color: #fff !important; }
   .cx-tagchips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
   .cx-tagchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 9px; border-radius: 999px; color: #fff; font-size: 12.5px; font-weight: 600; }
   .cx-tagdel { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .3); color: #fff; font-size: 11px; line-height: 20px; }
@@ -774,6 +786,24 @@
     const dbgBox = el('input', { type: 'checkbox', checked: !!debugEl });
     dbgBox.addEventListener('change', () => setDebug(dbgBox.checked));
     settings.append(el('div', { className: 'cx-row' }, el('label', {}, dbgBox, 'Show debug info (for page-number problems)')));
+    // Two taps instead of confirm(): a native dialog is clumsy on phones.
+    const resetBtn = el('button', { type: 'button', className: 'cx-wide cx-reset', textContent: 'Reset script (all settings, tags & progress)' });
+    let resetArmed = 0;
+    resetBtn.addEventListener('click', () => {
+      if (Date.now() > resetArmed) {
+        resetArmed = Date.now() + 4000;
+        resetBtn.textContent = 'Tap again to erase everything on all addresses';
+        resetBtn.classList.add('cx-armed');
+        setTimeout(() => {
+          if (Date.now() < resetArmed) return;
+          resetBtn.textContent = 'Reset script (all settings, tags & progress)';
+          resetBtn.classList.remove('cx-armed');
+        }, 4100);
+        return;
+      }
+      resetScript();
+    });
+    settings.append(resetBtn);
 
     settings.append(el('h3', { textContent: 'Site' }));
     const siteBtn = el('button', { type: 'button', className: 'cx-wide', textContent: 'Theme, content filter & preferences…' });

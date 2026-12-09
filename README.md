@@ -40,5 +40,5 @@ The script's `@updateURL` points at this repo. Violentmonkey checks for updates 
 
 - Popular, Follows and the signed-in rails show what the site provides for them; those lists aren't paged.
 - Hot/New and Browse pages come from the site's own app, because its API requires a signature that only its own code adds.
-- Settings, presets, tag groups and read progress sync between comix.st, comix.to, comix.li and comix.ws through Violentmonkey's own script storage (open tabs update live). Read progress and known tags are combined; for anything else, what was already synced wins over a newly opened address. Clearing one site's data no longer resets them; reset them under the script's Values in Violentmonkey.
+- Settings, presets, tag groups and read progress sync between comix.st, comix.to, comix.li and comix.ws through Violentmonkey's own script storage (open tabs update live). Read progress and known tags are combined; for anything else, what was already synced wins over a newly opened address. Clearing one site's data no longer resets them: use ⚙ → Troubleshooting → **Reset script** (tap twice), which erases everything on every address and reloads.
 - If comix renames its CSS classes (`.grid-updates`, `.pager__btn`, `.npager`, `.list-grid`, `a.card`, `section.section`), update the lookups near the top of the script.
